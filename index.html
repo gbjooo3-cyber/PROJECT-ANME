@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VTuber Anime PRO</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    background:black;
+}
+
+/* kamera */
+video{
+    position:absolute;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    transform:scaleX(-1);
+}
+
+/* avatar utama */
+#avatar{
+    position:absolute;
+    width:140px;
+    height:140px;
+    pointer-events:none;
+    transition:0.05s linear;
+}
+
+/* tangan */
+.hand{
+    position:absolute;
+    width:70px;
+    height:70px;
+    pointer-events:none;
+    transition:0.05s linear;
+}
+
+/* efek ekspresi */
+#status{
+    position:absolute;
+    top:10px;
+    left:10px;
+    color:white;
+    font-family:sans-serif;
+    background:rgba(0,0,0,0.5);
+    padding:8px;
+    border-radius:8px;
+}
+</style>
+</head>
+
+<body>
+
+<video id="video" autoplay></video>
+
+<img id="avatar" src="https://i.imgur.com/4AiXzf8.png" />
+
+<img id="handL" class="hand" src="https://i.imgur.com/4AiXzf8.png" />
+<img id="handR" class="hand" src="https://i.imgur.com/4AiXzf8.png" />
+
+<div id="status">Loading VTuber AI...</div>
+
+<!-- MediaPipe -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<script>
+const video = document.getElementById("video");
+const avatar = document.getElementById("avatar");
+const handL = document.getElementById("handL");
+const handR = document.getElementById("handR");
+const status = document.getElementById("status");
+
+// CAMERA
+navigator.mediaDevices.getUserMedia({ video: true })
+.then(stream => {
+    video.srcObject = stream;
+});
+
+// AI HOLISTIC
+const holistic = new Holistic.Holistic({
+    locateFile: (file) =>
+        `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${file}`
+});
+
+holistic.setOptions({
+    modelComplexity: 1,
+    smoothLandmarks: true,
+    minDetectionConfidence: 0.6,
+    minTrackingConfidence: 0.6
+});
+
+// DETEKSI HASIL
+holistic.onResults(results => {
+
+    // ===== KEPALA =====
+    if (results.poseLandmarks) {
+        const nose = results.poseLandmarks[0];
+
+        const x = nose.x * window.innerWidth;
+        const y = nose.y * window.innerHeight;
+
+        avatar.style.left = (x - 70) + "px";
+        avatar.style.top = (y - 70) + "px";
+    }
+
+    // ===== TANGAN KIRI =====
+    if (results.leftHandLandmarks) {
+        const lh = results.leftHandLandmarks[0];
+
+        handL.style.left = (lh.x * window.innerWidth - 35) + "px";
+        handL.style.top = (lh.y * window.innerHeight - 35) + "px";
+    }
+
+    // ===== TANGAN KANAN =====
+    if (results.rightHandLandmarks) {
+        const rh = results.rightHandLandmarks[0];
+
+        handR.style.left = (rh.x * window.innerWidth - 35) + "px";
+        handR.style.top = (rh.y * window.innerHeight - 35) + "px";
+    }
+
+    // ===== EKSPRESI WAJAH =====
+    if (results.faceLandmarks) {
+
+        const upperLip = results.faceLandmarks[13];
+        const lowerLip = results.faceLandmarks[14];
+
+        // jarak mulut (simple mouth open detection)
+        const mouthOpen = Math.abs(upperLip.y - lowerLip.y);
+
+        if (mouthOpen > 0.02) {
+            status.innerText = "😮 Bicara / Mulut terbuka";
+            avatar.style.filter = "brightness(1.2)";
+        } else {
+            status.innerText = "🙂 Diam";
+            avatar.style.filter = "brightness(1)";
+        }
+    }
+});
+
+// LOOP CAMERA AI
+const camera = new Camera(video, {
+    onFrame: async () => {
+        await holistic.send({ image: video });
+    },
+    width: 640,
+    height: 480
+});
+
+camera.start();
+</script>
+
+</body>
+</html>
